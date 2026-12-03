@@ -75,7 +75,7 @@ RACE-PROOF: 0/100 runs failed on fixed/
 ```
 
 - `ci`: https://github.com/y-a-r-i-k/KFD_lab5_race_proof/actions/runs/47169095726
-- `race-proof`: https://github.com/y-a-r-i-k/KFD_lab5_race_proof/actions/runs/47171508148
+- `race-proof`: <ссылка на успешный запуск>
 
 ### 4. Замеры
 
@@ -108,3 +108,26 @@ fixed/, 1 поток:   10.9 10.6 11.7 34.6 9.4 10.4 10.1; медиана 10.6; 
 **Масштабирование.** `fixed/` на одном потоке быстрее, чем на восьми: t_1 / t_8 ≈ 0,43, то есть 8 потоков примерно в 2,3 раза медленнее. Работа на один элемент очень маленькая (`substringAfterLast` и пара операций со словарём), и почти вся она под одним замком. Параллельно выполняется только вычисление расширения, а остальное идёт строго по очереди, плюс 8 потоков постоянно передают замок друг другу и создаются на каждом замере. Один поток берёт замок без конкуренции, и JVM делает это очень дёшево. Выброс 34.6 мс в одном измерении однопоточного варианта, скорее всего, сборка мусора или фоновая задача Windows, медиана его не задевает. Ускорения можно было бы ждать при тяжёлой работе вне замка (чтение файлов, подсчёт строк) или при локальном подсчёте со слиянием в конце.
 
 Подробнее о выборе решения — в [ADR](docs/adr-001-concurrency.md).
+
+## Kotlin Flow: импорт файлов по страницам (часть 1)
+
+Сделано: шаги 1–3 — клиент страниц с журналом запросов, холодный `Flow` с отбором по расширению и лимитом, передача файлов в `Indexer` и прогресс в `StateFlow<ImportProgress>`. Обработка ошибок, отмена и «продолжить / начать заново» будут во второй части.
+
+- `fixed/src/main/kotlin/lab/fixed/PageClient.kt` — `FileEntry`, `Page`, данные трёх страниц, `PageClient` с журналом `requestedPages`.
+- `fixed/src/main/kotlin/lab/fixed/FileImport.kt` — `files()`, `matchingFiles(ext, limit)` (`filter` + `take`) и `FileImport` с `progress` и `start(scope): Job`.
+- `proof/src/test/kotlin/lab/proof/FileImportTest.kt` — тесты.
+
+| Команда | Что запускается |
+| --- | --- |
+| `.\gradlew.bat :proof:test --tests "lab.proof.FileImportTest"` | Тесты импорта (Windows) |
+| `./gradlew :proof:test --tests "lab.proof.FileImportTest"` | То же для Linux/macOS |
+| `.\gradlew.bat build` | Полная сборка, как в `ci` |
+
+Запуски:
+
+```text
+kt/3:   pages=[1, 2] -> ImportProgress(status=DONE, files=3, lines=24)
+java/3: pages=[1, 2, 3] -> ImportProgress(status=DONE, files=0, lines=0)
+```
+
+При `kt` и лимите 3 запрошены только страницы 1 и 2: после третьего совпадения `take` останавливает чтение. Индексатор учёл Main.kt, Parser.kt и Report.kt (3 файла, 24 строки). Для `java` совпадений нет, поэтому импорт дочитывает все три страницы.
