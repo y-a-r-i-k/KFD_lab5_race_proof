@@ -75,7 +75,7 @@ RACE-PROOF: 0/100 runs failed on fixed/
 ```
 
 - `ci`: https://github.com/y-a-r-i-k/KFD_lab5_race_proof/actions/runs/47169095726
-- `race-proof`: <ссылка на успешный запуск>
+- `race-proof`: https://github.com/y-a-r-i-k/KFD_lab5_race_proof/actions/runs/47171508148
 
 ### 4. Замеры
 
